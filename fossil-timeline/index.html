@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RustChain Fossil Record - Attestation Stratigraphy</title>
+    <meta name="description" content="Visual timeline showing every attestation from every miner since genesis, color-coded by architecture">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦕</text></svg>">
+    
+    <!-- D3.js and Observable Plot -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script type="module">
+        import * as Plot from "https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6/+esm";
+        window.Plot = Plot;
+    </script>
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1>🦕 RustChain Fossil Record</h1>
+            <p class="subtitle">Attestation stratigraphy since genesis — Visualizing the archaeological layers of RustChain mining history</p>
+        </div>
+    </header>
+    
+    <main>
+        <!-- Controls Panel -->
+        <div id="controls">
+            <div class="control-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-epochs" checked>
+                    <span>Show Epoch Markers</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-arch-labels" checked>
+                    <span>Show Architecture Labels</span>
+                </label>
+            </div>
+            
+            <div class="control-group">
+                <label for="architecture-filter">Filter by Architecture:</label>
+                <select id="architecture-filter">
+                    <option value="all">All Architectures</option>
+                    <option value="68K">68K (dark amber)</option>
+                    <option value="G3/G4">G3/G4 (warm copper)</option>
+                    <option value="G5">G5 (bronze)</option>
+                    <option value="SPARC">SPARC (crimson)</option>
+                    <option value="MIPS">MIPS (jade)</option>
+                    <option value="POWER8">POWER8 (deep blue)</option>
+                    <option value="Apple Silicon">Apple Silicon (silver)</option>
+                    <option value="Modern x86">Modern x86 (pale grey)</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label for="epoch-range">Epoch Range:</label>
+                <div class="range-inputs">
+                    <input type="number" id="epoch-start" placeholder="From" min="1">
+                    <span>to</span>
+                    <input type="number" id="epoch-end" placeholder="To">
+                </div>
+            </div>
+            
+            <div class="control-group actions">
+                <button id="reset-filters" class="btn-secondary">Reset Filters</button>
+                <button id="export-data" class="btn-primary">Export Data</button>
+            </div>
+        </div>
+        
+        <!-- Stats Panel -->
+        <div id="stats-panel">
+            <div class="stat-card">
+                <div class="stat-value" id="stat-total-attestations">-</div>
+                <div class="stat-label">Total Attestations</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-total-epochs">-</div>
+                <div class="stat-label">Epochs</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-total-miners">-</div>
+                <div class="stat-label">Unique Miners</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-total-rtc">-</div>
+                <div class="stat-label">Total RTC Earned</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-architectures">-</div>
+                <div class="stat-label">Architectures</div>
+            </div>
+        </div>
+        
+        <!-- Timeline Container -->
+        <div id="timeline-container">
+            <div id="timeline-loading">
+                <div class="loading-spinner"></div>
+                <p>Loading attestation data...</p>
+            </div>
+            <div id="timeline"></div>
+        </div>
+        
+        <!-- Architecture Legend -->
+        <div id="legend">
+            <h3>Architecture Families</h3>
+            <div class="legend-items">
+                <div class="legend-item" data-arch="68K">
+                    <span class="legend-color" style="background-color: #FF8C00;"></span>
+                    <span class="legend-label">68K</span>
+                    <span class="legend-era">(deepest)</span>
+                </div>
+                <div class="legend-item" data-arch="G3/G4">
+                    <span class="legend-color" style="background-color: #B87333;"></span>
+                    <span class="legend-label">G3/G4</span>
+                </div>
+                <div class="legend-item" data-arch="G5">
+                    <span class="legend-color" style="background-color: #CD7F32;"></span>
+                    <span class="legend-label">G5</span>
+                </div>
+                <div class="legend-item" data-arch="SPARC">
+                    <span class="legend-color" style="background-color: #DC143C;"></span>
+                    <span class="legend-label">SPARC</span>
+                </div>
+                <div class="legend-item" data-arch="MIPS">
+                    <span class="legend-color" style="background-color: #00A86B;"></span>
+                    <span class="legend-label">MIPS</span>
+                </div>
+                <div class="legend-item" data-arch="POWER8">
+                    <span class="legend-color" style="background-color: #00008B;"></span>
+                    <span class="legend-label">POWER8</span>
+                </div>
+                <div class="legend-item" data-arch="Apple Silicon">
+                    <span class="legend-color" style="background-color: #C0C0C0;"></span>
+                    <span class="legend-label">Apple Silicon</span>
+                </div>
+                <div class="legend-item" data-arch="Modern x86">
+                    <span class="legend-color" style="background-color: #D3D3D3;"></span>
+                    <span class="legend-label">Modern x86</span>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <!-- Tooltip -->
+    <div id="tooltip" class="tooltip"></div>
+    
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <p>RustChain Fossil Record v1.0 — Built with D3.js and Observable Plot</p>
+            <p class="footer-links">
+                <a href="https://rustchain.org" target="_blank">RustChain.org</a>
+                <span>•</span>
+                <a href="https://github.com/Scottcjn/Rustchain" target="_blank">GitHub</a>
+                <span>•</span>
+                <a href="https://github.com/Scottcjn/Rustchain/tree/master/fossil-timeline" target="_blank">Source Code</a>
+            </p>
+        </div>
+    </footer>
+    
+    <script src="fossil-timeline.js"></script>
+</body>
+</html>
